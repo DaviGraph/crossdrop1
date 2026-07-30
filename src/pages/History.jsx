@@ -1,18 +1,18 @@
-import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
-
-const historyItems = [
-  { icon: "🖼️", name: "vacation_2026.jpg", info: "Sent to David • 4.2 MB", badge: "Sent", color: "text-green-600 bg-green-50" },
-  { icon: "🎬", name: "birthday_clip.mp4", info: "Received • 128 MB", badge: "Received", color: "text-blue-600 bg-blue-50" },
-  { icon: "📄", name: "report_final.pdf", info: "Sent to Chidi • 2.1 MB", badge: "Sent", color: "text-green-600 bg-green-50" },
-  { icon: "📦", name: "WhatsApp.apk", info: "Received • 55 MB", badge: "Received", color: "text-blue-600 bg-blue-50" },
-  { icon: "🎵", name: "afrobeats_mix.mp3", info: "Sent to Amaka • 8.4 MB", badge: "Sent", color: "text-green-600 bg-green-50" },
-];
+import { useState, useEffect } from "react";
+import { ArrowLeft } from "lucide-react";
 
 export default function History() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState("All");
+  const [historyItems, setHistoryItems] = useState([]);
+
+  useEffect(() => {
+    const saved = JSON.parse(
+      localStorage.getItem("crossdrop_history") || "[]"
+    );
+    setHistoryItems(saved);
+  }, []);
 
   const filtered = historyItems.filter((item) => {
     if (filter === "All") return true;
@@ -53,21 +53,46 @@ export default function History() {
 
       {/* History List */}
       <div className="flex-1 p-4">
-        <p className="text-xs text-gray-400 font-medium mb-3">TODAY</p>
-        {filtered.map((item, i) => (
-          <div key={i} className="bg-white rounded-xl p-3 mb-3 flex items-center gap-3 shadow-sm">
-            <div className="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center text-xl">
-              {item.icon}
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-gray-800">{item.name}</p>
-              <p className="text-xs text-gray-400">{item.info}</p>
-            </div>
-            <span className={`text-xs font-semibold px-2 py-1 rounded-lg ${item.color}`}>
-              {item.badge}
-            </span>
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-48 text-center">
+            <span className="text-5xl mb-3">📭</span>
+            <p className="text-gray-500 font-medium">No transfers yet</p>
+            <p className="text-gray-400 text-sm">
+              Files you send will appear here
+            </p>
+            <button
+              onClick={() => navigate("/send")}
+              className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-xl font-semibold text-sm"
+            >
+              Send Your First File
+            </button>
           </div>
-        ))}
+        ) : (
+          <>
+            <p className="text-xs text-gray-400 font-medium mb-3">TODAY</p>
+            {filtered.map((item, i) => (
+              <div
+                key={i}
+                className="bg-white rounded-xl p-3 mb-3 flex items-center gap-3 shadow-sm"
+              >
+                <div className="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center text-xl">
+                  {item.icon}
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-gray-800 truncate">
+                    {item.name}
+                  </p>
+                  <p className="text-xs text-gray-400">{item.info}</p>
+                </div>
+                <span
+                  className={`text-xs font-semibold px-2 py-1 rounded-lg ${item.color}`}
+                >
+                  {item.badge}
+                </span>
+              </div>
+            ))}
+          </>
+        )}
       </div>
     </div>
   );

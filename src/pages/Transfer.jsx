@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { CheckCircle, XCircle } from "lucide-react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { CheckCircle, XCircle, Copy } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
 export default function Transfer() {
   const navigate = useNavigate();
-  const [stage, setStage] = useState("preparing"); // preparing, ready, expired
-  const [countdown, setCountdown] = useState(300); // 5 minutes
+  const location = useLocation();
+  const files = location.state?.files || [];
+  const [stage, setStage] = useState("preparing");
+  const [countdown, setCountdown] = useState(300);
+  const [copied, setCopied] = useState(false);
 
-  // Simulate file preparation
+  const shareLink = `https://cross-drop-one.vercel.app/receive/${Date.now()}`;
+
+  // Simulate preparation
   useEffect(() => {
     const timer = setTimeout(() => {
       setStage("ready");
@@ -16,7 +21,30 @@ export default function Transfer() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Countdown timer
+  // Save to history when ready
+  useEffect(() => {
+    if (stage === "ready") {
+      const history = JSON.parse(
+        localStorage.getItem("crossdrop_history") || "[]"
+      );
+      const newEntry = {
+        id: Date.now(),
+        icon: "📤",
+        name: files.length === 1 ? files[0] : `${files.length} files`,
+        info: `Sent • ${new Date().toLocaleTimeString()}`,
+        badge: "Sent",
+        color: "text-green-600 bg-green-50",
+        time: new Date().toLocaleTimeString(),
+        link: shareLink,
+      };
+      localStorage.setItem(
+        "crossdrop_history",
+        JSON.stringify([newEntry, ...history])
+      );
+    }
+  }, [stage]);
+
+  // Countdown
   useEffect(() => {
     if (stage !== "ready") return;
     const interval = setInterval(() => {
@@ -38,34 +66,54 @@ export default function Transfer() {
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
-  const shareLink = "https://cross-drop-one.vercel.app/receive/demo123";
+  const copyLink = () => {
+    navigator.clipboard.writeText(shareLink);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center px-6 pb-20">
 
-      {/* Preparing Stage */}
+      {/* Preparing */}
       {stage === "preparing" && (
         <div className="text-center">
           <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
             <span className="text-4xl">📤</span>
           </div>
-          <h2 className="text-xl font-bold text-gray-800 mb-2">Preparing Files...</h2>
-          <p className="text-gray-400 text-sm">Getting your files ready to send</p>
+          <h2 className="text-xl font-bold text-gray-800 mb-2">
+            Preparing Files...
+          </h2>
+          <p className="text-gray-400 text-sm">
+            Getting {files.length} {files.length === 1 ? "file" : "files"} ready
+          </p>
         </div>
       )}
 
-      {/* Ready Stage */}
+      {/* Ready */}
       {stage === "ready" && (
         <div className="w-full">
-          <div className="text-center mb-6">
+          <div className="text-center mb-4">
             <CheckCircle className="text-green-500 mx-auto mb-2" size={48} />
             <h2 className="text-xl font-bold text-gray-800">Files Ready!</h2>
-            <p className="text-gray-400 text-sm">Show this QR code to the receiver</p>
+            <p className="text-gray-400 text-sm">
+              Show this QR code to the receiver
+            </p>
+          </div>
+
+          {/* Files Summary */}
+          <div className="bg-white rounded-2xl p-3 mb-4 shadow-sm">
+            {files.map((f, i) => (
+              <div key={i} className="flex items-center gap-2 py-1">
+                <span className="text-lg">📁</span>
+                <span className="text-sm text-gray-700 truncate">{f}</span>
+              </div>
+            ))}
           </div>
 
           {/* QR Code */}
           <div className="bg-white rounded-3xl p-5 flex items-center justify-center shadow-lg mb-4">
-            <QRCodeSVG value={shareLink} size={200} />
+            <QRCodeSVG value={shareLink} size={180} />
           </div>
 
           {/* Countdown */}
@@ -79,10 +127,11 @@ export default function Transfer() {
           <div className="bg-white rounded-2xl p-3 flex items-center gap-3 shadow-sm mb-4">
             <p className="text-xs text-gray-500 flex-1 truncate">{shareLink}</p>
             <button
-              onClick={() => navigator.clipboard.writeText(shareLink)}
-              className="bg-blue-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold"
+              onClick={copyLink}
+              className="bg-blue-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1"
             >
-              Copy
+              <Copy size={12} />
+              {copied ? "Copied!" : "Copy"}
             </button>
           </div>
 
@@ -96,7 +145,7 @@ export default function Transfer() {
         </div>
       )}
 
-      {/* Expired Stage */}
+      {/* Expired */}
       {stage === "expired" && (
         <div className="text-center">
           <XCircle className="text-red-500 mx-auto mb-3" size={48} />
