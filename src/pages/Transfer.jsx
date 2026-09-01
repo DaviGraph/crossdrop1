@@ -2,47 +2,88 @@ import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { CheckCircle, XCircle, Copy } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { supabase } from "../supabase";
 
 export default function Transfer() {
   const navigate = useNavigate();
   const location = useLocation();
   const files = location.state?.files || [];
+  const fileObjects = location.state?.fileObjects || [];
   const [stage, setStage] = useState("preparing");
   const [countdown, setCountdown] = useState(300);
   const [copied, setCopied] = useState(false);
+  const [shareLink, setShareLink] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [error, setError] = useState("");
 
-  const shareLink = `https://cross-drop-one.vercel.app/receive/${Date.now()}`;
-
-  // Simulate preparation
+  // Upload files to Supabase
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setStage("ready");
-    }, 2000);
-    return () => clearTimeout(timer);
-  }, []);
+    const uploadFiles = async () => {
+      try {
+        console.log("Files to upload:", fileObjects.length);
+        console.log("File objects:", fileObjects);
 
-  // Save to history when ready
-  useEffect(() => {
-    if (stage === "ready") {
-      const history = JSON.parse(
-        localStorage.getItem("crossdrop_history") || "[]"
-      );
-      const newEntry = {
-        id: Date.now(),
-        icon: "📤",
-        name: files.length === 1 ? files[0] : `${files.length} files`,
-        info: `Sent • ${new Date().toLocaleTimeString()}`,
-        badge: "Sent",
-        color: "text-green-600 bg-green-50",
-        time: new Date().toLocaleTimeString(),
-        link: shareLink,
-      };
-      localStorage.setItem(
-        "crossdrop_history",
-        JSON.stringify([newEntry, ...history])
-      );
+        const dropId = Date.now().toString();
+        let uploaded = 0;
+
+        for (const file of fileObjects) {
+          console.log("Uploading file:", file.name, "Size:", file.size);
+          const filePath = `${dropId}/${file.name}`;
+          const { data, error: uploadError } = await supabase.storage
+            .from("crossdrop-files")
+            .upload(filePath, file);
+
+          console.log("Upload result:", data, uploadError);
+
+          if (uploadError) throw uploadError;
+
+          uploaded++;
+          setUploadProgress(Math.round((uploaded / fileObjects.length) * 100));
+        }
+
+        const link = `${window.location.origin}/receive/${dropId}`;
+        setShareLink(link);
+        console.log("Share link:", link);
+
+        // Save to history
+        const history = JSON.parse(
+          localStorage.getItem("crossdrop_history") || "[]"
+        );
+        const newEntry = {
+          id: dropId,
+          icon: "📤",
+          name: files.length === 1 ? files[0] : `${files.length} files`,
+          info: `Sent • ${new Date().toLocaleTimeString()}`,
+          badge: "Sent",
+          color: "text-green-600 bg-green-50",
+          time: new Date().toLocaleTimeString(),
+          link,
+        };
+        localStorage.setItem(
+          "crossdrop_history",
+          JSON.stringify([newEntry, ...history])
+        );
+
+        setStage("ready");
+      } catch (err) {
+        console.error("Full error:", err);
+        console.error("Error message:", err.message);
+        console.error("Error details:", JSON.stringify(err));
+        setError(err.message || "Upload failed. Please try again.");
+        setStage("error");
+      }
+    };
+
+    if (fileObjects.length > 0) {
+      console.log("Starting upload with", fileObjects.length, "files");
+      uploadFiles();
+    } else {
+      console.log("No file objects found!");
+      console.log("Location state:", location.state);
+      setStage("error");
+      setError("No files to upload. Please go back and select files again.");
     }
-  }, [stage]);
+  }, []);
 
   // Countdown
   useEffect(() => {
@@ -77,16 +118,22 @@ export default function Transfer() {
 
       {/* Preparing */}
       {stage === "preparing" && (
-        <div className="text-center">
+        <div className="text-center w-full">
           <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
             <span className="text-4xl">📤</span>
           </div>
           <h2 className="text-xl font-bold text-gray-800 mb-2">
-            Preparing Files...
+            Uploading Files...
           </h2>
-          <p className="text-gray-400 text-sm">
-            Getting {files.length} {files.length === 1 ? "file" : "files"} ready
+          <p className="text-gray-400 text-sm mb-4">
+            {uploadProgress}% complete
           </p>
+          <div className="w-full bg-gray-200 rounded-full h-2">
+            <div
+              className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+              style={{ width: `${uploadProgress}%` }}
+            />
+          </div>
         </div>
       )}
 
@@ -158,6 +205,21 @@ export default function Transfer() {
             className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl"
           >
             Send Again
+          </button>
+        </div>
+      )}
+
+      {/* Error */}
+      {stage === "error" && (
+        <div className="text-center">
+          <XCircle className="text-red-500 mx-auto mb-3" size={48} />
+          <h2 className="text-xl font-bold text-gray-800 mb-2">Upload Failed</h2>
+          <p className="text-gray-400 text-sm mb-6">{error}</p>
+          <button
+            onClick={() => navigate("/send")}
+            className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl"
+          >
+            Try Again
           </button>
         </div>
       )}

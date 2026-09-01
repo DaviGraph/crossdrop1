@@ -14,7 +14,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/send" element={<SendScreen />} />
-          <Route path="/receive" element={<Receive />} />
+          <Route path="/receive/:dropId" element={<Receive />} />
           <Route path="/history" element={<History />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/transfer" element={<Transfer />} />

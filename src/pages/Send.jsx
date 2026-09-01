@@ -177,7 +177,12 @@ export default function SendScreen() {
       {selected.length > 0 && (
         <div className="p-4 bg-white border-t border-gray-200">
           <button
-            onClick={() => navigate("/transfer", { state: { files: selected } })}
+            onClick={() => navigate("/transfer", { 
+  state: { 
+    files: selected,
+    fileObjects: files.filter(f => selected.includes(f.name))
+  } 
+})}
             className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl"
           >
             Send {selected.length} {selected.length === 1 ? "File" : "Files"}
